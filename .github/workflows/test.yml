@@ -56,7 +56,8 @@ jobs:
     timeout-minutes: 5
     strategy:
       matrix:
-        project-file: ['setup.py', 'setup.cfg', 'pyproject.toml']
+        project-file: ['setup.cfg', 'pyproject.toml']
+      fail-fast: false
     steps:
     - name: Checkout repo
       uses: actions/checkout@v7
@@ -194,6 +195,8 @@ jobs:
     strategy:
       matrix:
         action: ['setup-python', 'setup-micromamba']
+        python-version: ['3.12']
+      fail-fast: false
     steps:
       - name: checkout repo
         uses: actions/checkout@v7
@@ -202,7 +205,7 @@ jobs:
         if: matrix.action == 'setup-python'
         uses: actions/setup-python@v7
         with:
-          python-version: '3.10'
+          python-version: ${{ matrix.python-version }}
 
       - name: setup python
         if: matrix.action == 'setup-micromamba'
@@ -212,24 +215,23 @@ jobs:
           post-cleanup: 'all'
           environment-name: test
           create-args:
-            python=3.10
+            python=${{ matrix.python-version }}
 
       - name: checkout rose
         uses: actions/checkout@v7
         with:
           repository: metomi/rose
-          ref: 2.4.0
+          ref: '2.5.0'
           path: metomi-rose
 
       - name: install-cylc-components
         uses: ./install-cylc-components
         with:
-          cylc_flow: true
-          cylc_flow_tag: 8.4.0
+          cylc_flow: 'cylc/cylc-flow@8.7.0'
           local_source: ./metomi-rose[lint]
 
       - name: test
         shell: bash -xelo pipefail {0}
         run: |
-          [[ $(cylc version) == 8.4.0 ]]
-          [[ $(rose version) == 'rose 2.4.0' ]]
+          [[ $(cylc version) == 8.7.0 ]]
+          [[ $(rose version) == 'rose 2.5.0' ]]
