@@ -1,5 +1,5 @@
 name: Build Python package
-description: Build Python package wheel distribution. Must be run in the (usually top-level) package dir containing setup.py
+description: Build Python package wheel distribution. Must be run in the (usually top-level) package dir containing pyproject.toml/setup.cfg
 inputs:
   check-dependencies:
     description: Try pip-installing dependencies to make sure we are pinned to released versions on PyPI
@@ -20,23 +20,11 @@ runs:
       shell: bash -leo pipefail {0}
       run: |
         python3 --version
-        if [[ -f setup.py ]]; then
-          # old style setup.py project
-          # (must manually install build dependencies)
-          echo "setup.py detected"
-          echo "::group::Installing build dependencies"
-          python3 -m pip install wheel setuptools
-          echo "::endgroup::"
-          python3 setup.py bdist_wheel sdist
-        else
-          # PEP517 project
-          # (must install a builder, this installs build deps for us)
-          echo "PEP 517 project detected"
-          echo "::group::Installing build dependencies"
-          python3 -m pip install build
-          echo "::endgroup::"
-          python3 -m build
-        fi
+        # (must install a builder, this installs build deps for us)
+        echo "::group::Installing build dependencies"
+        python3 -m pip install build
+        echo "::endgroup::"
+        python3 -m build
 
     - name: Check build
       shell: bash -leo pipefail {0}

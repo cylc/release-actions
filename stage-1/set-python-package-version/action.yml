@@ -16,7 +16,7 @@ inputs:
     default: true
 outputs:
   package-version:
-    description: Version number as outputted by setup.py (might be different from __init__.py, e.g. if epoch prefixed)
+    description: Version number from the PEP 517 project (might be different from __init__.py, e.g. if epoch prefixed)
     value: ${{ steps.get-package-version.outputs.version }}
 runs:
   using: composite
@@ -58,15 +58,8 @@ runs:
       id: get-package-version
       shell: bash
       run: |
-        if [[ -f setup.py ]]; then
-          # get version from the setup.py for pre PEP517 projects
-          echo "setup.py detected"
-          package_version=$( python setup.py --version )
-        else
-          # shim to get the project version from a PEP517 project
-          echo "PEP 517 project detected"
-          package_version=$( python -c 'from setuptools import setup; setup()' --version )
-        fi
+        # shim to get the project version from a PEP517 project
+        package_version=$( python -c 'from setuptools import setup; setup()' --version )
         # Check version number is valid:
         cmp_py_versions "$package_version" "$package_version"
         echo "package version: ${package_version}"
