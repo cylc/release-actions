@@ -92,38 +92,55 @@ def list_versions_on_github(repo: str) -> list[str]:
     )
 
 
-def from_dependencies(output_file: str | Path) -> None:
+def write_summary(mapping: dict[str, str], output_file: str | Path) -> None:
+    """Write the mapping as a table to the GitHub Actions job summary."""
+    with open(output_file, 'a') as output:
+        print('### Selected branches\n', file=output)
+        print('| Package | Branch |\n| --- | --- |', file=output)
+        for package, value in mapping.items():
+            print(f'| {package} | `{value}` |', file=output)
+
+
+def write_github_output(mapping: dict[str, str], output_file: str | Path) -> None:
+    """Write the package=repo@branch to the GitHub action output."""
+    print(mapping)
+    with open(output_file, 'a') as output:
+        for package, value in mapping.items():
+            print(f'{package}={value}', file=output)
+
+
+def from_dependencies() -> dict[str, str]:
     """Determine compatible branches of Cylc components based on the project
     dependencies.
 
     This sets a GitHub action output for each Cylc component.
 
-    Args:
-        output_file:
-            The path to the GitHub action output file.
+    Returns:
+        A mapping of package names to their compatible branches in the form 'repo@branch'.
     """
     project_dir = os.environ.get('LOCAL_SOURCE', '').split('[', maxsplit=1)[0]
     dependencies = get_dependencies(project_dir or Path.cwd())
 
-    with open(output_file, 'a') as output:
-        for package, repo in COMPONENTS.items():
-            if (spec := dependencies.get(package)):
-                for version in list_versions_on_github(repo):
-                    if version in spec:
-                        branch = f'{version}.x'
-                        break
-                else:  # no break
-                    branch = FALLBACK_BRANCH
-                    print(
-                        f"::warning::{package} falling back to {FALLBACK_BRANCH}",
-                        file=sys.stderr,
-                    )
+    ret: dict[str, str] = {}
+    for package, repo in COMPONENTS.items():
+        if (spec := dependencies.get(package)):
+            for version in list_versions_on_github(repo):
+                if version in spec:
+                    branch = f'{version}.x'
+                    break
+            else:  # no break
+                branch = FALLBACK_BRANCH
+                print(
+                    f"::warning::{package} falling back to {FALLBACK_BRANCH}",
+                    file=sys.stderr,
+                )
 
-                print(f'{package}={repo}@{branch}')
-                print(f'{package}={repo}@{branch}', file=output)
+            ret[package] = f'{repo}@{branch}'
+
+    return ret
 
 
-def from_meta_release(meta_release: str, output_file: str | Path) -> None:
+def from_meta_release(meta_release: str) -> dict[str, str]:
     """Get the compatible branches for a given Cylc meta-release.
 
     This sets a GitHub action output for each Cylc component.
@@ -131,8 +148,9 @@ def from_meta_release(meta_release: str, output_file: str | Path) -> None:
     Args:
         meta_release:
             The Cylc meta-release e.g. 8.0, 8.1, 8.2, etc.
-        output_file:
-            The path to the GitHub action output file.
+
+    Returns:
+        A mapping of package names to their compatible branches in the form 'repo@branch'.
     """
     # load the meta-release metadata - how meta
     with open('branches.json', 'r') as info:
@@ -142,18 +160,17 @@ def from_meta_release(meta_release: str, output_file: str | Path) -> None:
         sys.exit(f"::error::No meta-release found for: {meta_release}")
 
     # extract the compatible Cylc component versions
-    with open(output_file, 'a') as output:
-        for repo, branch in meta_dict.items():
-            package = repo.split('/', maxsplit=1)[1].replace('-', '_')
-            print(f'{package}={repo}@{branch}')
-            print(f'{package}={repo}@{branch}', file=output)
+    return {
+        repo.split('/', maxsplit=1)[1].replace('-', '_'): f'{repo}@{branch}'
+        for repo, branch in meta_dict.items()
+    }
 
 
 if __name__ == '__main__':
-    if (meta_release := os.environ.get('META_RELEASE')):
-        from_meta_release(
-            meta_release,
-            os.environ['GITHUB_OUTPUT'],
-        )
-    else:
-        from_dependencies(os.environ['GITHUB_OUTPUT'])
+    mapping = (
+        from_meta_release(meta_release)
+        if (meta_release := os.environ.get('META_RELEASE'))
+        else from_dependencies()
+    )
+    write_github_output(mapping, os.environ['GITHUB_OUTPUT'])
+    write_summary(mapping, os.environ['GITHUB_STEP_SUMMARY'])
